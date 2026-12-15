@@ -1062,6 +1062,136 @@ def _sidebar_conversations() -> None:
 
 
 # --------------------------------------------------------------------------
+# Page: How to use (plain-language guide for new users)
+# --------------------------------------------------------------------------
+HELP_QUESTIONS = {
+    "💬 Chatbot — keep “Answer from” on AIFI": [
+        "What is the minimum capital adequacy ratio (CRAR) for AIFIs?",
+        "What is the single-counterparty exposure limit?",
+        "When does a loan become a non-performing asset?",
+        "What are the Board's responsibilities under credit risk management?",
+        "What relief measures are available for trade disruptions?",
+        "How is Net Open Position calculated for foreign exchange risk?",
+    ],
+    "🏦 Chatbot — switch “Answer from” to Commercial Bank": [
+        "What is a Key Fact Statement and what must it contain?",
+        "What are the capital adequacy requirements for commercial banks?",
+        "What are the customer service requirements at bank branches?",
+    ],
+    "⚖️ Compare rulebooks": [
+        "Compare the single-counterparty exposure limit",
+        "Compare capital adequacy requirements (CRAR / CET1)",
+        "Compare when a loan becomes an NPA and the provisioning",
+    ],
+    "🚫 It should politely refuse these (correct behaviour)": [
+        "What is the current repo rate?",
+        "What are the KYC requirements for commercial banks?",
+    ],
+}
+
+
+def page_help() -> None:
+    st.header("❓ How to use this app")
+    st.markdown(
+        "This assistant helps you **find, read and understand RBI regulations** "
+        "that apply to NaBFID. Think of it as a colleague who has read every RBI "
+        "direction we hold and always shows you the page they are quoting from."
+    )
+
+    st.subheader("How it works, in simple terms")
+    st.markdown(
+        "1. **It has a library.** We loaded 74 RBI directions, amendments and "
+        "circulars: the AIFI rulebook (which applies to NaBFID), the Commercial Bank "
+        "rulebook, and one direction that applies to all regulated entities.\n"
+        "2. **You ask a question** in plain English, the way you would ask a colleague.\n"
+        "3. **It searches the library** for the passages most relevant to your "
+        "question, like a very fast index search across thousands of pages.\n"
+        "4. **It writes the answer only from those passages.** It is an *open-book* "
+        "answer: it does not use outside knowledge or guess. If the answer isn't in "
+        "the documents, it says *“I could not find this”*. That is a safety "
+        "feature, not a fault.\n"
+        "5. **It shows its sources.** Each point carries a number like **[1]**. Tap "
+        "it to open the exact page of the RBI document it came from.\n"
+        "6. **Amendments win.** If a later amendment changed a rule, the app tells "
+        "you which amendment changed it and from what date."
+    )
+
+    st.subheader("What each section on the left does")
+    with st.expander("💬 Chatbot — ask any question", expanded=True):
+        st.markdown(
+            "- Type your question in the box at the bottom and press Enter.\n"
+            "- **“Answer from”** at the top picks the rulebook: **AIFI** (default, "
+            "NaBFID's rulebook), **Commercial Bank**, or **Both**. On AIFI, only "
+            "AIFI documents are used (plus directions written for *all* regulated "
+            "entities, which bind NaBFID too).\n"
+            "- Tap a **[1]**, **[2]** number to see the source page. The **Sources** "
+            "list under the answer shows the exact quoted text.\n"
+            "- If the source page has a **table or figure**, it appears under the answer.\n"
+            "- A **💡 Illustrative example** box explains the rule with a simple "
+            "NaBFID-style scenario. The example is only there to help you understand. "
+            "The rule itself is the cited part above it.\n"
+            "- You can ask follow-up questions in the same chat."
+        )
+    with st.expander("⚖️ Compare rulebooks — AIFI vs Commercial Bank"):
+        st.markdown(
+            "- Ask about a topic, for example *“Compare the exposure limit”*.\n"
+            "- The first line tells you whether the rules are **✅ Same**, "
+            "**⚠️ Different** or **◑ Partly different**.\n"
+            "- A short table then shows each side's rule, each cited to its own "
+            "rulebook. If one rulebook doesn't cover the point, it says so."
+        )
+    with st.expander("🗂️ Browse by division — see every document"):
+        st.markdown(
+            "- First choose the rulebook (🏛️ AIFI or 🏦 Commercial Bank), then a "
+            "division such as Capital Adequacy or Credit Risk.\n"
+            "- You see each document's type (master direction or amendment), date "
+            "and status. Tap **Open** to study it."
+        )
+    with st.expander("📄 Document explanation — understand one document"):
+        st.markdown(
+            "- **Key points**: what the document says, in plain language, with page citations.\n"
+            "- **What changed**: for amendments, exactly what was modified and from when.\n"
+            "- **Implications**: what it means in practice for NaBFID.\n"
+            "- **PDF preview**: read the original document. Scroll through the "
+            "pages and use **Next** / **Prev** to move ten pages at a time.\n"
+            "- **🔗 Related directions**: other documents this one refers to, or "
+            "that refer to it, with the quoted sentence and a link.\n"
+            "- **Ask about this document**: a chat that answers only from this one document."
+        )
+    with st.expander("🕘 Saved chats and 🧾 Audit log"):
+        st.markdown(
+            "- Chats are saved automatically and listed in the left sidebar. Tap "
+            "one to reopen it.\n"
+            "- **Saved chats are shared:** everyone using the app sees the same "
+            "list, so don't type anything you wouldn't want colleagues to read.\n"
+            "- The **Audit log** records every question, the answer and the sources "
+            "used, with the time. This is the record a reviewer can check."
+        )
+
+    st.subheader("Questions you can try")
+    st.caption("Copy any question into the Chatbot or Compare page.")
+    for group, qs in HELP_QUESTIONS.items():
+        st.markdown(f"**{group}**")
+        st.markdown("\n".join(f"- {q}" for q in qs))
+
+    st.subheader("Tips for good answers")
+    st.markdown(
+        "- Ask **one thing at a time**, and name the topic (“exposure limit”, "
+        "“NPA”, “CRAR”).\n"
+        "- Using the RBI's own words helps (“Tier 1 capital”, “restructuring”).\n"
+        "- If the answer seems incomplete, ask a follow-up or open the cited page.\n"
+        "- The first load can take about a minute while the app wakes up."
+    )
+
+    st.warning(
+        "⚠️ This is a prototype. **Always verify with the compliance team before "
+        "acting** on any answer. It is hosted on external infrastructure, so **do not "
+        "enter confidential deal names, client details or internal data**. Ask "
+        "about regulations in general terms."
+    )
+
+
+# --------------------------------------------------------------------------
 # Main
 # --------------------------------------------------------------------------
 def main() -> None:
@@ -1093,7 +1223,7 @@ def main() -> None:
     st.sidebar.radio(
         "Go to",
         ["Chatbot", "Compare rulebooks", "Browse by division",
-         "Document explanation", "Audit log"],
+         "Document explanation", "Audit log", "How to use"],
         key="nav",
     )
     st.sidebar.divider()
@@ -1110,6 +1240,8 @@ def main() -> None:
         page_compare()
     elif page == "Audit log":
         page_audit()
+    elif page == "How to use":
+        page_help()
 
 
 main()
