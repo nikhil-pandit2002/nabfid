@@ -93,6 +93,11 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 
 # --- Prototype access gate (not real auth; keeps the URL from being open) ----
 ACCESS_CODE = os.getenv("ACCESS_CODE", "nabfid")
+# OFF by default at the owner's request: the app opens with no password. Set the
+# secret REQUIRE_ACCESS_CODE = "true" to bring the gate back. While it is off,
+# app.py also hides the audit log and saved chats, because there are no user
+# accounts and every visitor would otherwise see everyone else's questions.
+REQUIRE_ACCESS_CODE = os.getenv("REQUIRE_ACCESS_CODE", "false").lower() == "true"
 
 # --- Persistent storage for audit log + saved chats -------------------------
 # Empty by default -> local SQLite/JSON files (data/), fine for on-premise or

@@ -27,7 +27,8 @@ import streamlit as st
 # Make the src/ modules importable when Streamlit runs app.py from the root.
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-from config import ACCESS_CODE, LLM_MODEL, PROJECT_ROOT  # noqa: E402
+from config import (ACCESS_CODE, LLM_MODEL, PROJECT_ROOT,  # noqa: E402
+                    REQUIRE_ACCESS_CODE)
 import audit  # noqa: E402
 import bake_guide_citations as bake_cite  # noqa: E402  (shared line walk/hash)
 import compare  # noqa: E402
@@ -726,7 +727,7 @@ def goto(page: str, doc_id: str | None = None) -> None:
 # Access gate
 # --------------------------------------------------------------------------
 def gate() -> bool:
-    if st.session_state.get("authed"):
+    if not REQUIRE_ACCESS_CODE or st.session_state.get("authed"):
         return True
     st.title("📘 RBI Compliance Assistant")
     st.caption("NaBFID — Risk Management. Internal prototype.")
@@ -763,7 +764,9 @@ def page_chatbot() -> None:
                    "or start a new one from the sidebar.")
     else:
         st.caption("Ask anything about the RBI directions in the corpus. Answers "
-                   "are grounded and cited. This chat is saved automatically.")
+                   "are grounded and cited."
+                   + (" This chat is saved automatically."
+                      if REQUIRE_ACCESS_CODE else ""))
 
     # Which rulebook to answer from. RBI issues the same topics separately for
     # AIFIs and Commercial Banks, so answering an AIFI question from a
@@ -803,9 +806,12 @@ def page_chatbot() -> None:
                         "example": res.get("example") or ""})
         # Persist to disk so it can be revisited later. Create the conversation
         # on the first exchange; keep updating the same one after that.
-        conv_id = st.session_state.get("active_conv_id") or conversations.new_id()
-        st.session_state["active_conv_id"] = conv_id
-        conversations.save(conv_id, conversations.derive_title(history), history)
+        if REQUIRE_ACCESS_CODE:
+            conv_id = (st.session_state.get("active_conv_id")
+                       or conversations.new_id())
+            st.session_state["active_conv_id"] = conv_id
+            conversations.save(conv_id, conversations.derive_title(history),
+                               history)
         st.rerun()  # refresh the sidebar list + active-conversation caption
 
 
@@ -1091,11 +1097,13 @@ def main() -> None:
     st.sidebar.radio(
         "Go to",
         ["Chatbot", "Compare rulebooks", "Browse by division",
-         "Document explanation", "Audit log"],
+         "Document explanation"]
+        + (["Audit log"] if REQUIRE_ACCESS_CODE else []),
         key="nav",
     )
     st.sidebar.divider()
-    _sidebar_conversations()
+    if REQUIRE_ACCESS_CODE:
+        _sidebar_conversations()
 
     page = st.session_state.nav
     if page == "Chatbot":
