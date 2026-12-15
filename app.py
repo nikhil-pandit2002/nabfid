@@ -20,6 +20,7 @@ import json
 import re
 import shutil
 import sys
+import uuid
 from pathlib import Path
 
 import streamlit as st
@@ -764,9 +765,7 @@ def page_chatbot() -> None:
                    "or start a new one from the sidebar.")
     else:
         st.caption("Ask anything about the RBI directions in the corpus. Answers "
-                   "are grounded and cited."
-                   + (" This chat is saved automatically."
-                      if REQUIRE_ACCESS_CODE else ""))
+                   "are grounded and cited. This chat is saved automatically.")
 
     # Which rulebook to answer from. RBI issues the same topics separately for
     # AIFIs and Commercial Banks, so answering an AIFI question from a
@@ -806,12 +805,10 @@ def page_chatbot() -> None:
                         "example": res.get("example") or ""})
         # Persist to disk so it can be revisited later. Create the conversation
         # on the first exchange; keep updating the same one after that.
-        if REQUIRE_ACCESS_CODE:
-            conv_id = (st.session_state.get("active_conv_id")
-                       or conversations.new_id())
-            st.session_state["active_conv_id"] = conv_id
-            conversations.save(conv_id, conversations.derive_title(history),
-                               history)
+        conv_id = (st.session_state.get("active_conv_id")
+                   or _chat_owner() + conversations.new_id())
+        st.session_state["active_conv_id"] = conv_id
+        conversations.save(conv_id, conversations.derive_title(history), history)
         st.rerun()  # refresh the sidebar list + active-conversation caption
 
 
@@ -1033,15 +1030,34 @@ def page_audit() -> None:
 # --------------------------------------------------------------------------
 # Sidebar: saved chat conversations (Claude-style history)
 # --------------------------------------------------------------------------
+def _chat_owner() -> str:
+    """Id prefix that keeps one visitor's saved chats apart from another's.
+
+    With the password off there are no accounts, so each browser gets a random
+    id kept in the page address (?me=...). Reloading or bookmarking that address
+    brings the history back; the plain link starts a new, empty one. With the
+    password on, history is shared by the whole team, so there is no prefix."""
+    if REQUIRE_ACCESS_CODE:
+        return ""
+    vid = st.query_params.get("me", "")
+    if not re.fullmatch(r"[0-9a-f]{32}", vid):   # never trust the URL as-is
+        vid = st.session_state.setdefault("_visitor_id", uuid.uuid4().hex)
+        st.query_params["me"] = vid
+    return vid + "."
+
+
 def _sidebar_conversations() -> None:
     sb = st.sidebar
     sb.markdown("### 💬 Chats")
     if sb.button("➕ New chat", use_container_width=True, key="sb_new_chat"):
         _new_chat()
 
-    convs = conversations.list_all()
+    owner = _chat_owner()
+    convs = [c for c in conversations.list_all() if c["id"].startswith(owner)]
     if not convs:
         sb.caption("Your saved chats will appear here.")
+        if owner:
+            sb.caption("Private to you. Bookmark this page to keep them.")
         return
 
     active = st.session_state.get("active_conv_id")
@@ -1102,8 +1118,7 @@ def main() -> None:
         key="nav",
     )
     st.sidebar.divider()
-    if REQUIRE_ACCESS_CODE:
-        _sidebar_conversations()
+    _sidebar_conversations()
 
     page = st.session_state.nav
     if page == "Chatbot":
