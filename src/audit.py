@@ -59,12 +59,18 @@ def _conn_sqlite() -> sqlite3.Connection:
     return conn
 
 
+_schema_ready = False  # create the table once per process, not per query
+
+
 def _conn_pg():
+    global _schema_ready
     import psycopg2
-    conn = psycopg2.connect(DATABASE_URL)
-    with conn.cursor() as cur:
-        cur.execute(_SCHEMA_PG)
-    conn.commit()
+    conn = psycopg2.connect(DATABASE_URL, connect_timeout=10)
+    if not _schema_ready:
+        with conn.cursor() as cur:
+            cur.execute(_SCHEMA_PG)
+        conn.commit()
+        _schema_ready = True
     return conn
 
 

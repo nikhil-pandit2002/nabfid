@@ -23,6 +23,8 @@ A conversation record:
 from __future__ import annotations
 
 import json
+import threading
+import time
 import uuid
 from datetime import datetime, timezone
 
@@ -42,12 +44,34 @@ CREATE TABLE IF NOT EXISTS conversations (
 """
 
 
+# Speed: the sidebar list is shown on EVERY page switch (Streamlit reruns the
+# whole script per click). On the hosted app each list used to open a fresh
+# TLS connection to the remote Postgres, re-run CREATE TABLE and download every
+# chat's full messages — a few seconds per click. Now: the schema is created
+# once per process, the list query fetches only small columns, and the result
+# is kept in memory. All visitors share one server process, so clearing the
+# cache on every save/delete keeps everyone's list current; the TTL is only a
+# safety net (e.g. a second process after a reboot).
+_schema_ready = False
+_LIST_TTL_S = 300
+_list_cache: tuple[float, list[dict]] | None = None
+_lock = threading.Lock()
+
+
+def _invalidate_list() -> None:
+    global _list_cache
+    _list_cache = None
+
+
 def _conn_pg():
+    global _schema_ready
     import psycopg2
-    conn = psycopg2.connect(DATABASE_URL)
-    with conn.cursor() as cur:
-        cur.execute(_SCHEMA_PG)
-    conn.commit()
+    conn = psycopg2.connect(DATABASE_URL, connect_timeout=10)
+    if not _schema_ready:
+        with conn.cursor() as cur:
+            cur.execute(_SCHEMA_PG)
+        conn.commit()
+        _schema_ready = True
     return conn
 
 
@@ -81,18 +105,17 @@ def _list_all_pg() -> list[dict]:
     conn = _conn_pg()
     try:
         with conn.cursor() as cur:
+            # Count user turns in the database instead of downloading every
+            # chat's full message history just to count them.
             cur.execute(
-                "SELECT id, title, updated_utc, messages FROM conversations "
-                "ORDER BY updated_utc DESC"
+                "SELECT id, title, updated_utc, "
+                "(SELECT count(*) FROM jsonb_array_elements(messages) m "
+                " WHERE m->>'role' = 'user') "
+                "FROM conversations ORDER BY updated_utc DESC"
             )
             rows = cur.fetchall()
         return [
-            {
-                "id": r[0],
-                "title": r[1],
-                "updated_utc": r[2],
-                "n": sum(1 for m in r[3] if m.get("role") == "user"),
-            }
+            {"id": r[0], "title": r[1], "updated_utc": r[2], "n": int(r[3])}
             for r in rows
         ]
     finally:
@@ -177,8 +200,14 @@ def _save_index(idx: dict) -> None:
 # --------------------------------------------------------------------------
 def list_all() -> list[dict]:
     """All conversations as [{id, title, updated_utc, n}], newest first."""
+    global _list_cache
     if DATABASE_URL:
-        return _list_all_pg()
+        with _lock:
+            if _list_cache and time.time() - _list_cache[0] < _LIST_TTL_S:
+                return [dict(x) for x in _list_cache[1]]
+            items = _list_all_pg()
+            _list_cache = (time.time(), items)
+            return [dict(x) for x in items]
     idx = _load_index()
     items = [{"id": cid, **meta} for cid, meta in idx.items()]
     items.sort(key=lambda x: x.get("updated_utc", ""), reverse=True)
@@ -201,6 +230,7 @@ def save(conv_id: str, title: str, messages: list[dict]) -> None:
     """Write the conversation and refresh its index entry."""
     if DATABASE_URL:
         _save_pg(conv_id, title, messages)
+        _invalidate_list()
         return
     CONV_DIR.mkdir(parents=True, exist_ok=True)
     now = _now()
@@ -236,6 +266,7 @@ def save(conv_id: str, title: str, messages: list[dict]) -> None:
 def delete(conv_id: str) -> None:
     if DATABASE_URL:
         _delete_pg(conv_id)
+        _invalidate_list()
         return
     path = _path(conv_id)
     if path.exists():
