@@ -20,7 +20,6 @@ import json
 import re
 import shutil
 import sys
-import uuid
 from pathlib import Path
 
 import streamlit as st
@@ -806,7 +805,7 @@ def page_chatbot() -> None:
         # Persist to disk so it can be revisited later. Create the conversation
         # on the first exchange; keep updating the same one after that.
         conv_id = (st.session_state.get("active_conv_id")
-                   or _chat_owner() + conversations.new_id())
+                   or conversations.new_id())
         st.session_state["active_conv_id"] = conv_id
         conversations.save(conv_id, conversations.derive_title(history), history)
         st.rerun()  # refresh the sidebar list + active-conversation caption
@@ -1030,34 +1029,15 @@ def page_audit() -> None:
 # --------------------------------------------------------------------------
 # Sidebar: saved chat conversations (Claude-style history)
 # --------------------------------------------------------------------------
-def _chat_owner() -> str:
-    """Id prefix that keeps one visitor's saved chats apart from another's.
-
-    With the password off there are no accounts, so each browser gets a random
-    id kept in the page address (?me=...). Reloading or bookmarking that address
-    brings the history back; the plain link starts a new, empty one. With the
-    password on, history is shared by the whole team, so there is no prefix."""
-    if REQUIRE_ACCESS_CODE:
-        return ""
-    vid = st.query_params.get("me", "")
-    if not re.fullmatch(r"[0-9a-f]{32}", vid):   # never trust the URL as-is
-        vid = st.session_state.setdefault("_visitor_id", uuid.uuid4().hex)
-        st.query_params["me"] = vid
-    return vid + "."
-
-
 def _sidebar_conversations() -> None:
     sb = st.sidebar
     sb.markdown("### 💬 Chats")
     if sb.button("➕ New chat", use_container_width=True, key="sb_new_chat"):
         _new_chat()
 
-    owner = _chat_owner()
-    convs = [c for c in conversations.list_all() if c["id"].startswith(owner)]
+    convs = conversations.list_all()
     if not convs:
         sb.caption("Your saved chats will appear here.")
-        if owner:
-            sb.caption("Private to you. Bookmark this page to keep them.")
         return
 
     active = st.session_state.get("active_conv_id")
@@ -1113,8 +1093,7 @@ def main() -> None:
     st.sidebar.radio(
         "Go to",
         ["Chatbot", "Compare rulebooks", "Browse by division",
-         "Document explanation"]
-        + (["Audit log"] if REQUIRE_ACCESS_CODE else []),
+         "Document explanation", "Audit log"],
         key="nav",
     )
     st.sidebar.divider()

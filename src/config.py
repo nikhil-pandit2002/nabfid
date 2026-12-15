@@ -95,8 +95,8 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 ACCESS_CODE = os.getenv("ACCESS_CODE", "nabfid")
 # OFF by default at the owner's request: the app opens with no password. Set the
 # secret REQUIRE_ACCESS_CODE = "true" to bring the gate back. While it is off,
-# app.py also hides the audit log and saved chats, because there are no user
-# accounts and every visitor would otherwise see everyone else's questions.
+# anyone with the link can also see, reopen and delete the shared chat history
+# and read the audit log (the owner's choice; there are no user accounts).
 REQUIRE_ACCESS_CODE = os.getenv("REQUIRE_ACCESS_CODE", "false").lower() == "true"
 
 # --- Persistent storage for audit log + saved chats -------------------------
